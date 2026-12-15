@@ -1,0 +1,24 @@
+# Node.js
+node_modules/
+dist/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# AI models
+*.gguf
+*.safetensors
+
+# OS
+.DS_Store
+
+# Logs
+*.log
