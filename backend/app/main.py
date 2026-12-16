@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .mock_answers import mock_answer
 from .schemas import ExplainRequest, ExplainResponse
+from .urgency import urgency_for
 
 app = FastAPI(title="mamoru-security-2026 API", version="0.1.0")
 
@@ -32,4 +33,6 @@ def health() -> dict:
 
 @app.post("/api/explain", response_model=ExplainResponse)
 def explain(req: ExplainRequest) -> ExplainResponse:
-    return mock_answer(req.text)
+    answer = mock_answer(req.text)
+    # 急ぎ具合は答えの中身（モデル）でなく、対応表で決める（urgency.py）。
+    return answer.model_copy(update={"urgency": urgency_for(req.text)})
