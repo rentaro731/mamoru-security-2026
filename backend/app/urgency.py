@@ -42,6 +42,10 @@ def parse_alert(text: str) -> tuple[str | None, str | None]:
 
 def urgency_for(text: str) -> Urgency:
     risk, name = parse_alert(text)
+    if name is None:
+        # 「SQL Injection」だけの入力：1行目が表のアラート名と一致すれば名前として扱う
+        first = text.strip().splitlines()[0].strip() if text.strip() else ""
+        name = first or None
     row = _table().get(name.lower()) if name else None
     if row and row["decided_by"] == "TORU":
         return row["urgency"]
