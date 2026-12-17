@@ -28,5 +28,13 @@ def test_unknown_alert_uses_scan_risk():
     assert urgency_for("[Low] まだ一覧に無いアラート") == "余裕があるとき"
 
 
+def test_name_only_uses_table_default():
+    # 危険度なしで ZAP のアラート名だけ → 表の既定値
+    assert urgency_for("SQL Injection") == "すぐ"
+    assert urgency_for("Directory Browsing\nEvidence: GET http://x/ftp") == "近いうちに"
+    # ZAP の正式名でない略称は表に無いので「要確認」
+    assert urgency_for("XSS") == "要確認"
+
+
 def test_no_risk_and_unknown_is_needs_check():
     assert urgency_for("サーバー会社から脆弱性に対応しましたと連絡が来た") == "要確認"
