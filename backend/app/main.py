@@ -1,19 +1,21 @@
 """守る〜セキュリティ2026〜 の API。
 
-いまは仮の API（MOCK）で、決まった答えを返すだけ。
-本物のモデルにつなぐときは /api/explain の中身だけを差し替える。画面側の呼び方は変わらない。
+環境変数 MAMORU_MODE で答えの出どころを切り替える。画面側の呼び方は変わらない。
+  mock（既定）：決まった答えを返す（mock_answers.py）。モデルは要らない。
+  model       ：TORU さんの mamoru_llm.py でモデル（llama-server）に答えを書かせる。
 """
 
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .mock_answers import mock_answer
+from .model_answers import ModelUnavailable, model_answer
 from .schemas import ExplainRequest, ExplainResponse
 from .urgency import urgency_for
 
-app = FastAPI(title="mamoru-security-2026 API", version="0.1.0")
+app = FastAPI(title="mamoru-security-2026 API", version="0.2.0")
 
 # 画面（Vite の開発サーバー）から呼べるようにする。別の場所から呼ぶときは
 # 環境変数 ALLOWED_ORIGINS にカンマ区切りで足す。
@@ -26,13 +28,23 @@ app.add_middleware(
 )
 
 
+def _mode() -> str:
+    return "model" if os.getenv("MAMORU_MODE", "mock").strip().lower() == "model" else "mock"
+
+
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "mode": "mock"}
+    return {"status": "ok", "mode": _mode()}
 
 
 @app.post("/api/explain", response_model=ExplainResponse)
 def explain(req: ExplainRequest) -> ExplainResponse:
-    answer = mock_answer(req.text)
     # 急ぎ具合は答えの中身（モデル）でなく、対応表で決める（urgency.py）。
-    return answer.model_copy(update={"urgency": urgency_for(req.text)})
+    urgency = urgency_for(req.text)
+    if _mode() == "model":
+        try:
+            return model_answer(req.text, urgency)
+        except ModelUnavailable as e:
+            # 決まった答えに黙って戻すと、モデルが動いているように見えてしまうのでエラーにする。
+            raise HTTPException(status_code=503, detail=f"モデルにつながりません：{e}") from e
+    return mock_answer(req.text).model_copy(update={"urgency": urgency})
