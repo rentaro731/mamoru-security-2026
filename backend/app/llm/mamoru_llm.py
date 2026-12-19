@@ -61,7 +61,7 @@ def _section(text, name, nxt):
     return m.group(1).strip() if m else ""
 
 CACHE_DB = os.environ.get("MAMORU_DB", os.path.join(HERE, "mamoru_log.sqlite3"))
-VERSION = "v9"  # 指示文・カード・根拠を変えたら上げる（古い使い回しを無効にする）
+VERSION = "v9.1"  # 指示文・カード・根拠を変えたら上げる（古い使い回しを無効にする）
 
 def _cache():
     c = sqlite3.connect(CACHE_DB)
@@ -82,7 +82,10 @@ def explain(inp, urgency, timeout=120, use_cache=True):
     ref = REFS.get(key, "（なし）")
     if key in CARDS:
         ref = f"［今わかること・まず確かめること］\n{CARDS[key]}\n\n{ref}"
-    body = {"messages": [{"role": "user", "content": PROMPT.replace("{zap}", inp).replace("{ref}", ref)}],
+    msgs = [{"role": "user", "content": PROMPT.replace("{zap}", inp).replace("{ref}", ref)}]
+    if os.environ.get("MAMORU_SYSTEM_FILE"):  # 学習済みモデル(LoRA)を試す時だけ。学習時の指示文を system に入れる
+        msgs.insert(0, {"role": "system", "content": open(os.environ["MAMORU_SYSTEM_FILE"], encoding="utf-8").read()})
+    body = {"messages": msgs,
             "temperature": 0.7, "top_p": 0.8, "max_tokens": 500,
             "chat_template_kwargs": {"enable_thinking": False}}
     ck = hashlib.sha256(f"{VERSION}|{_norm(inp)}".encode()).hexdigest()
