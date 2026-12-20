@@ -1,0 +1,29 @@
+.urgencyBadge{
+    display: inline-block;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.high{
+    background-color: #fee2e2;
+    color: #b91c1c;
+}
+
+.medium{
+    background-color: #ffedd5;
+    color: #c2410c;
+}
+.low{
+    background-color: #dbeafe;
+    color: #1d4ed8;
+}
+.unknown{
+    background-color: #f3e8ff;
+    color: #7e22ce;
+}
+.default{
+    background-color: #f1f5f9;
+    color: #64748b;
+}
