@@ -1,9 +1,41 @@
-# backend（仮の API）
+# backend（API）
 
-いまは**決まった答えを返すだけの仮の API** です。モデルは呼びません。
-本物のモデルにつないでも、画面からの呼び方と返ってくる形は変わりません。
+答えの出どころは、環境変数 `MAMORU_MODE` で切り替えます。画面からの呼び方と返ってくる形は、どちらでも同じです。
 
-**急ぎ具合（`urgency`）だけは本物です。** 答えの文ではなく、対応表 `app/urgency_table.csv` で決めます（`app/urgency.py` の `urgency_for`）。
+| MAMORU_MODE | 答え | 要るもの |
+|---|---|---|
+| `mock`（既定） | 決まった答え（`app/mock_answers.py`） | なし |
+| `model` | TORU さんの `app/llm/mamoru_llm.py` が、モデルに書かせた答え | 同じ PC で llama-server が 127.0.0.1:8131 で動いていること |
+
+## モデルにつなぐ（MAMORU_MODE=model）
+
+1. llama-server を立てる（学習済みの v2 を使う）
+
+   ```
+   llama-server -m Qwen3.5-9B-Q4_K_M.gguf --lora v2_lora_f16.gguf --host 127.0.0.1 --port 8131 -c 8192 -np 1 --jinja -ngl 99
+   ```
+
+2. API を model で立てる
+
+   ```
+   # Mac
+   MAMORU_MODE=model uvicorn app.main:app --port 8000
+   # Windows (PowerShell)
+   $env:MAMORU_MODE="model"; uvicorn app.main:app --port 8000
+   ```
+
+3. http://localhost:8000/api/health が `{"status":"ok","mode":"model"}` を返せば OK。
+
+- llama-server を別の場所で動かすときは、環境変数 `MAMORU_LLM_URL` に `http://ホスト:ポート/v1/chat/completions` を入れます。
+- モデルにつながらないとき・答えに見出しが無いときは **503** を返します（決まった答えには戻しません。モデルが動いているように見えてしまうため）。
+- 返す形は画面に合わせて名前を変えています：`risk` → `if_left`、`note` → `reminder`。
+- 【念のため】（`reminder`）は、ZAP の結果なら「異常が見つからなかったことは…」、お知らせなどなら「このお知らせだけで…」になります（mamoru_llm.py が決める）。
+- 答えは `app/llm/mamoru_log.sqlite3` に保存して使い回します（同じアラート・同じ場所なら2回目はモデルを呼ばない）。git には入れません。
+- `app/llm/` の3ファイル（mamoru_llm.py・rag_refs.json・check_cards.json）は TORU さんの版そのままです。新しい版が来たら上書きします。
+
+## 急ぎ具合
+
+**急ぎ具合（`urgency`）は、どちらのモードでも**モデルに決めさせず、対応表 `app/urgency_table.csv` で決めます（`app/urgency.py` の `urgency_for`）。
 
 1. TORU さんが決めた13のアラート → その急ぎ具合（入力の危険度より優先）
 2. それ以外 → 入力の危険度を置き換え（High→すぐ、Medium→近いうちに、Low・Informational→余裕があるとき）
@@ -52,9 +84,9 @@ uvicorn app.main:app --reload --port 8000
 }
 ```
 
-- `reminder` は毎回この一文で固定です（【念のため】欄）。
+- `reminder` は【念のため】欄の固定の一文です。mock では毎回この文、model ではお知らせなどへの答えのとき「このお知らせだけで、サイト全体が安全かどうかは分かりません。」になります。
 - 点数や％は返しません。
-- `mode` が `mock` のあいだは決まった答えです。モデルにつないだら `model` になります。
+- `mode` が `mock` のあいだは決まった答えです。モデルにつないだら（MAMORU_MODE=model）`model` になります。
 
 仮の答えの文が用意してあるのは SQL Injection／XSS／CSP／サーバーの版が見える、の4種類です。
 それ以外を送ると「アラート名などを教えてください」の文が返ります（急ぎ具合は上の表のとおり）。

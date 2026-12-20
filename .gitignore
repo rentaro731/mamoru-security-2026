@@ -22,3 +22,6 @@ __pycache__/
 
 # Logs
 *.log
+
+# mamoru_llm.py の答えの使い回し（モデルの答えが入る）
+*.sqlite3
