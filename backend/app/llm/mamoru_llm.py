@@ -5,7 +5,7 @@
   r -> {"symptom":..., "risk":..., "urgency":..., "prescription":..., "note":..., "raw":..., "ref_key":...}
 
 前提：同じPCで llama-server が 127.0.0.1:8131 で動いていること（ネットには出ない）。
-  llama-server -m Qwen3.5-9B-Q4_K_M.gguf --host 127.0.0.1 --port 8131 -c 8192 -np 1 --jinja -ngl 99
+  llama-server -m Qwen3.5-9B-Q4_K_M.gguf --lora v2_lora_f16.gguf --host 127.0.0.1 --port 8131 -c 8192 -np 1 --jinja -ngl 99
 急ぎ具合はモデルに決めさせず、渡された値（megaさんの表）をそのまま使う。
 【念のため】の文は、モデルに選ばせず、ここで入れる。
 """
@@ -61,7 +61,7 @@ def _section(text, name, nxt):
     return m.group(1).strip() if m else ""
 
 CACHE_DB = os.environ.get("MAMORU_DB", os.path.join(HERE, "mamoru_log.sqlite3"))
-VERSION = "v9.1"  # 指示文・カード・根拠を変えたら上げる（古い使い回しを無効にする）
+VERSION = "v9.2"  # 指示文・カード・根拠を変えたら上げる（古い使い回しを無効にする）
 
 def _cache():
     c = sqlite3.connect(CACHE_DB)
@@ -76,6 +76,10 @@ def _norm(inp):
     if not first.startswith("["):
         return inp.strip()
     return "|".join([first] + sorted(set(urls)) + sorted(set(params)))
+
+def _fix_reversed(text):
+    """SQLの依頼文で、まれに条件が逆になる（「つないでいない場合は、プレースホルダを使って直す」）。正しい向きに直す。"""
+    return re.sub(r"(つな(?:いで|げて)い)ない(場合|なら|とき)(?=[^。]*プレースホルダ)", r"\1る\2", text)
 
 def explain(inp, urgency, timeout=120, use_cache=True):
     key = ref_key(inp)
@@ -105,7 +109,7 @@ def explain(inp, urgency, timeout=120, use_cache=True):
         "symptom": _section(raw, "症状", "放置すると|処方箋"),
         "risk": re.sub(r"（急ぎ具合：[^）]*）", "", _section(raw, "放置すると", "処方箋")).strip(),
         "urgency": urgency,
-        "prescription": _section(raw, "処方箋", "念のため"),
+        "prescription": _fix_reversed(_section(raw, "処方箋", "念のため")),
         "note": NOTE_ZAP if is_zap else NOTE_NOTICE,
         "ref_key": key,
         "ref": ref,

@@ -9,10 +9,10 @@
 
 ## モデルにつなぐ（MAMORU_MODE=model）
 
-1. llama-server を立てる（TORU さんの指定のまま）
+1. llama-server を立てる（学習済みの v2 を使う）
 
    ```
-   llama-server -m Qwen3.5-9B-Q4_K_M.gguf --host 127.0.0.1 --port 8131 -c 8192 -np 1 --jinja -ngl 99
+   llama-server -m Qwen3.5-9B-Q4_K_M.gguf --lora v2_lora_f16.gguf --host 127.0.0.1 --port 8131 -c 8192 -np 1 --jinja -ngl 99
    ```
 
 2. API を model で立てる
